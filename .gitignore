@@ -1,0 +1,10 @@
+# generated artifacts — keep the dirs, ignore the contents
+captures/*.pcap
+captures/*.pcapng
+analysis/*
+logs/*
+reports/pentest-report-*.md
+reports/validation-*.txt
+!captures/.gitkeep
+!analysis/.gitkeep
+!logs/.gitkeep

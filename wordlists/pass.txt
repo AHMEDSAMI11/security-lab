@@ -1,0 +1,15 @@
+msfadmin
+password
+123456
+12345
+1234
+admin
+root
+toor
+user
+guest
+qwerty
+letmein
+changeme
+Password1
+admin123

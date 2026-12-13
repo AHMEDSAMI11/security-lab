@@ -1,0 +1,62 @@
+# =============================================================================
+#  security-lab :: Makefile  —  one command per phase of the kill-chain
+#  Run `make help` to list targets. Everything sources lab.conf.
+# =============================================================================
+SHELL := /bin/bash
+S := scripts
+
+.PHONY: help setup preflight recon brute arpspoof capture analyze \
+        suricata-install detect-start detect-stop detect-logs validate report run clean
+
+help: ## show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
+	  | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-18s\033[0m %s\n",$$1,$$2}'
+
+setup: ## interactive wizard — prompts for the target IP (and the rest)
+	@bash $(S)/setup.sh
+
+preflight: ## verify the lab is wired correctly (prompts for IP if unset)
+	@bash $(S)/00-preflight.sh
+
+recon: ## host discovery + port/service/OS/vuln scan
+	@bash $(S)/01-recon.sh
+
+brute: ## SSH credential brute force
+	@bash $(S)/02-brute.sh
+
+arpspoof: ## ARP spoof MITM (default 30s, optional: make arpspoof DUR=60 SNIFF=1)
+	@bash $(S)/03-arpspoof.sh $(or $(DUR),30) $(or $(SNIFF),0)
+
+capture: ## start/stop capture: make capture ACT=start|stop|run [SECS=20]
+	@bash $(S)/04-capture.sh $(or $(ACT),run) $(or $(SECS),20)
+
+analyze: ## analyze newest pcap (or PCAP=captures/x.pcap)
+	@bash $(S)/05-analyze-pcap.sh $(PCAP)
+
+suricata-install: ## install Suricata + ET rules + custom local.rules
+	@bash suricata/install-suricata.sh
+
+detect-start: ## run Suricata on the lab interface
+	@ifc=$$(bash -c 'source $(S)/lib.sh; resolve_iface >/dev/null 2>&1; printf "%s" "$$LAB_IFACE"'); \
+	if [ -z "$$ifc" ]; then echo "no interface known — run: make setup"; exit 1; fi; \
+	echo "starting Suricata on $$ifc"; \
+	sudo suricata -i "$$ifc" -c $${SURICATA_CONF:-/etc/suricata/suricata.yaml} -D
+
+detect-stop: ## stop Suricata
+	@sudo pkill -x suricata || true
+
+detect-logs: ## tail the fast.log alert stream
+	@sudo tail -f /var/log/suricata/fast.log
+
+validate: ## PURPLE LOOP: run attack(s), confirm Suricata detected them
+	@bash $(S)/06-purple-validate.sh $(or $(T),all)
+
+report: ## build the Markdown report from logs/ + analysis/
+	@bash $(S)/07-report.sh
+
+run: ## full kill-chain demo: recon -> brute -> arpspoof -> analyze -> validate -> report
+	@bash $(S)/run-all.sh
+
+clean: ## remove generated captures/analysis/reports (asks first)
+	@read -p "delete captures/ analysis/ logs/ reports/? [y/N] " a; \
+	 case $$a in y|Y) rm -rf captures/* analysis/* logs/* reports/*; echo cleaned;; *) echo aborted;; esac
