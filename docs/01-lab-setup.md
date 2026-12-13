@@ -51,15 +51,19 @@ VMnet adapters or the firewall is blocking (Metasploitable has none by default).
 
 ## 5. Wire it into this framework
 
-Edit `lab.conf`:
+No IP is baked in. Run the wizard and answer the prompts (interface and
+attacker IP are auto-detected and offered as defaults):
 
 ```bash
-LAB_IFACE="eth0"
-ATTACKER_IP="192.168.56.102"
-TARGET_IP="192.168.56.101"
-GATEWAY_IP="192.168.56.1"
-LAB_NET="192.168.56.0/24"
-HOME_NET="192.168.56.0/24"
+make setup
+```
+
+It asks for the **target IP**, derives the lab CIDR from it, and writes your
+answers to `lab.conf`. Prefer to skip the wizard? Every script prompts for the
+target the first time it needs it, or you can override per-command:
+
+```bash
+TARGET_IP=192.168.56.101 make recon
 ```
 
 Then:

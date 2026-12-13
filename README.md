@@ -1,5 +1,7 @@
 # security-lab
 
+**Repo:** https://github.com/AHMEDSAMI11/security-lab
+
 A self-contained **offensive + defensive lab framework** for a Kali ⇄ Metasploitable
 pair on an isolated host-only network. It runs a realistic kill chain
 (recon → brute force → ARP-spoof MITM), captures the traffic, auto-analyses the
@@ -55,17 +57,22 @@ security-lab/
 
 ```bash
 cd ~/security-lab
-cp wordlists/pass.txt wordlists/pass.txt       # (already exists)
 
-# 1. edit lab.conf to match YOUR lab
-$EDITOR lab.conf
+# 1. one-time interactive setup — it PROMPTS you for the target IP.
+#    (no IP is hard-coded anywhere)
+make setup
+
+#    Prefer no wizard? Just run a phase and it prompts on the spot, or
+#    pass values inline:
+#      TARGET_IP=10.10.10.5 make recon
+#      TARGET_IP=10.10.10.5 LAB_IFACE=eth0 make brute
 
 # 2. verify wiring (interface up, target reachable, tooling present)
 make preflight
 
 # 3. install & start the IDS
 make suricata-install
-make detect-start        # sudo suricata -i eth0 -c ... -D
+make detect-start        # sudo suricata -i <iface> -c ... -D
 make detect-logs         # tail fast.log in another terminal
 
 # 4. run the chain
@@ -83,7 +90,7 @@ make validate T=all
 make report
 ```
 
-Or the whole thing: `bash scripts/run-all.sh`.
+Everything in one shot: `make run`.
 
 ---
 
@@ -105,6 +112,10 @@ detection-proof loop works.
 ---
 
 ## Configuration reference (lab.conf)
+
+Values are resolved in this order: **interactive prompt → environment variable
+→ `lab.conf`**. So `make setup` stores your choices, `TARGET_IP=… make recon`
+overrides for one command, and nothing is hard-coded.
 
 | Key | Meaning |
 |-----|---------|
