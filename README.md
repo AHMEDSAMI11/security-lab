@@ -246,3 +246,7 @@ make lint        # bash -n + shellcheck
 
 For **authorized, isolated lab use only**. The guard deliberately blocks public
 targets; do not remove it to test systems you do not own.
+
+- [LICENSE](LICENSE) — MIT, with an ethics notice
+- [SECURITY.md](SECURITY.md) — scope policy and the built-in protections
+- [CONTRIBUTING.md](CONTRIBUTING.md) — how to add rules, modules and tests
