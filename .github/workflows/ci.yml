@@ -24,7 +24,10 @@ jobs:
           exit $fail
       - name: shellcheck
         run: |
-          sudo apt-get update -qq
+          # Some GH runner images ship a third-party apt source that 403s; drop it
+          # so a broken repo can't fail the whole job, then update best-effort.
+          sudo rm -f /etc/apt/sources.list.d/microsoft* /etc/apt/sources.list.d/azure* || true
+          sudo apt-get update -qq || true
           sudo apt-get install -y shellcheck
           shellcheck --severity=error --exclude=SC1091,SC1090 scripts/*.sh suricata/*.sh
 
@@ -35,7 +38,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: install bats + tshark
         run: |
-          sudo apt-get update -qq
+          sudo rm -f /etc/apt/sources.list.d/microsoft* /etc/apt/sources.list.d/azure* || true
+          sudo apt-get update -qq || true
           sudo apt-get install -y bats tshark
       - name: run tests
         run: bats --print-output-on-failure tests/*.bats
@@ -47,7 +51,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: install suricata
         run: |
-          sudo apt-get update -qq
+          sudo rm -f /etc/apt/sources.list.d/microsoft* /etc/apt/sources.list.d/azure* || true
+          sudo apt-get update -qq || true
           sudo apt-get install -y suricata
       - name: validate local.rules compile
         run: |
