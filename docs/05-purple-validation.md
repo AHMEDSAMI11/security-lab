@@ -19,7 +19,9 @@ for each technique:
   1. snapshot the current length of fast.log        (baseline line count)
   2. run the attack (nmap -sS | hydra | arpspoof)
   3. tail fast.log from the baseline line onward
-  4. look for the technique's expected SID
+  4. look for the technique's expected detection:
+       - recon/brute  -> the Suricata SID in fast.log
+       - arpspoof     -> scripts/detect-arp.sh sees a poisoned ARP cache
   5. PASS (detected) or FAIL (missed)
 write reports/validation-<ts>.txt
 ```
@@ -27,12 +29,16 @@ write reports/validation-<ts>.txt
 The line-count baseline is deliberate: it means an old alert from a previous run
 can never be mistaken for a fresh detection.
 
+ARP is verified out-of-band because Suricata 7.x/8.x cannot load `alert arp`
+rules; the ARP step runs `scripts/detect-arp.sh` in the background while
+`arpspoof` fires and passes when the detector observes the cache being poisoned.
+
 ## Interpreting results
 
 ```
 PASS  port-scan                    sid:1000001   hits:3
 PASS  ssh-bruteforce               sid:1000002   hits:9
-PASS  arp-spoof                    sid:1000003   hits:6
+PASS  arp-spoof                    arp-detector
 ---------------------------------------
 pass=3  fail=0
 ```
@@ -50,7 +56,7 @@ pass=3  fail=0
 | all FAIL | `local.rules` not in yaml | add to `rule-files:` and restart |
 | scan FAIL only | rate too low | lower SID 1000001 count, or raise `--min-rate` |
 | brute FAIL only | hydra too slow | lower SID 1000002 count / raise `-t` |
-| arp FAIL only | capture filter excludes ARP | ensure Suricata is on the L2 interface |
+| arp FAIL only | no gateway / spoof never left the NIC | check `GATEWAY_IP`; run `make detect-arp SECS=20` |
 
 ## From detection to report
 

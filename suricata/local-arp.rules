@@ -1,0 +1,19 @@
+# =============================================================================
+#  security-lab :: OPTIONAL ARP-spoofing rule (sid:1000003)
+#
+#  `alert arp` is only accepted by Suricata builds that expose ARP to the
+#  detection engine. As of Suricata 7.0.x and 8.0.x, plain `alert arp` is
+#  rejected at load time ("protocol arp cannot be used in a signature"), so
+#  this file is NOT part of local.rules.
+#
+#  install-suricata.sh deploys it only if `suricata -T` actually accepts it
+#  on your build. Where it does not, ARP spoofing is still detected by
+#  scripts/detect-arp.sh (independent of Suricata).
+# =============================================================================
+alert arp any any -> any any ( \
+  msg:"LAB ARP spoofing / cache poisoning (gratuitous ARP reply)"; \
+  arp.opcode:2; \
+  threshold: type both, track by_src, count 5, seconds 5; \
+  classtype:credential-theft; \
+  metadata:mitre_technique_id T1557.002, mitre_tactic Credential_Access; \
+  sid:1000003; rev:1;)

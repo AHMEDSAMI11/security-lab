@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint (bash -n + shellcheck)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: bash -n on every script
+        run: |
+          fail=0
+          for f in scripts/*.sh suricata/*.sh docker/target/*.sh; do
+            bash -n "$f" || { echo "syntax error: $f"; fail=1; }
+          done
+          exit $fail
+      - name: shellcheck
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y shellcheck
+          shellcheck --severity=error --exclude=SC1091,SC1090 scripts/*.sh suricata/*.sh
+
+  test:
+    name: Bats test suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: install bats + tshark
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y bats tshark
+      - name: run tests
+        run: bats --print-output-on-failure tests/*.bats
+
+  suricata-rules:
+    name: Suricata rule compile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: install suricata
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y suricata
+      - name: validate local.rules compile
+        run: |
+          sudo suricata -T -c /etc/suricata/suricata.yaml \
+            -S "$PWD/suricata/local.rules" -v \
+            || { echo '::error::suricata rejected the ruleset'; exit 1; }
+
+  docker-target:
+    name: Docker target smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: build target image
+        run: docker build -t security-lab/target:ci docker/target
+      - name: start target
+        run: |
+          docker run -d --name sl-ci -p 2222:22 -p 8080:80 security-lab/target:ci
+          for i in $(seq 1 20); do
+            if (exec 3<>/dev/tcp/127.0.0.1/2222) 2>/dev/null; then break; fi
+            sleep 1
+          done
+      - name: assert ssh banner
+        run: |
+          banner=$( (exec 3<>/dev/tcp/127.0.0.1/2222; head -c 8 <&3) 2>/dev/null || true )
+          echo "banner: $banner"
+          case "$banner" in SSH-2.0*) echo ok;; *) echo 'no SSH banner'; exit 1;; esac
+      - name: assert http banner
+        run: curl -fsS http://127.0.0.1:8080/ | grep -q msfadmin
+      - name: logs + cleanup
+        if: always()
+        run: docker logs sl-ci || true; docker rm -f sl-ci || true

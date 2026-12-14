@@ -7,7 +7,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 DURATION="${1:-30}"              # seconds
 SNIFF="${2:-0}"                  # 1 = also run tcpdump on forwarded traffic
 
-resolve_target
+authorize_attack "ARP-spoof man-in-the-middle"
 resolve_gateway
 require_iface "${LAB_IFACE}"
 have arpspoof || die "arpspoof not installed (apt install dsniff)"

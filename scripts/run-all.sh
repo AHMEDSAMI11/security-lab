@@ -4,7 +4,9 @@
 #   -> analyze -> purple validate -> report
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-resolve_target
+authorize_attack "FULL kill-chain run (recon, brute force, ARP-spoof MITM)"
+# Children would otherwise re-prompt for each phase; authorize once here.
+export ASSUME_YES=1
 hdr "FULL LAB RUN"
 
 bash "${PROJECT_ROOT}/scripts/00-preflight.sh"

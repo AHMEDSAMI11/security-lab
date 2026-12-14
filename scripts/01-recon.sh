@@ -2,7 +2,7 @@
 # 01-recon.sh :: host discovery + port/service/OS scan
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-resolve_target
+authorize_attack "reconnaissance / port scanning"
 require_iface "${LAB_IFACE}"
 
 OUT="${LOGS_DIR}/nmap-$(timestamp)"

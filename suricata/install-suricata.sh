@@ -22,6 +22,18 @@ install -d /etc/suricata/rules
 install -m 0644 "${PROJECT_ROOT}/${SURICATA_RULE_SRC}" /etc/suricata/rules/local.rules
 ok "installed -> /etc/suricata/rules/local.rules"
 
+# Optional ARP rule: only deploy it on builds whose engine accepts `alert arp`.
+# Suricata 7.x/8.x reject it ("protocol arp cannot be used in a signature"),
+# in which case ARP spoofing is caught by scripts/detect-arp.sh instead.
+if [[ -f "${PROJECT_ROOT}/suricata/local-arp.rules" ]]; then
+  if suricata -T -S "${PROJECT_ROOT}/suricata/local-arp.rules" >/dev/null 2>&1; then
+    install -m 0644 "${PROJECT_ROOT}/suricata/local-arp.rules" /etc/suricata/rules/local-arp.rules
+    ok "installed -> /etc/suricata/rules/local-arp.rules (build supports alert arp)"
+  else
+    warn "this Suricata build rejects 'alert arp'; ARP spoofing stays covered by scripts/detect-arp.sh"
+  fi
+fi
+
 # Make sure the yaml loads local.rules (idempotent insert).
 if ! grep -q 'local.rules' /etc/suricata/suricata.yaml 2>/dev/null; then
   warn "add 'local.rules' to rule-files in ${SURICATA_CONF} if it is missing:"

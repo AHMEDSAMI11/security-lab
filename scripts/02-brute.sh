@@ -2,7 +2,7 @@
 # 02-brute.sh :: SSH credential brute force against a throwaway lab account
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-resolve_target
+authorize_attack "SSH credential brute force"
 have hydra || die "hydra not installed"
 
 WL="${PROJECT_ROOT}/${WORDLIST_SRC}"

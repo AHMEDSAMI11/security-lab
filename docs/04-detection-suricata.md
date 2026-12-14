@@ -48,6 +48,23 @@ Enable/refresh them with `sudo suricata-update`. Our custom rules live in
 | 1000008 | SSH spray | 15 est / 20s | T1110.003 |
 | 1000009 | Telnet use | per-conn | T1021.004 |
 | 1000010 | SMB access | per-conn | T1021.002 |
+| 1000011 | reverse shell (nc -e) | per-conn | T1059.004 |
+| 1000012 | Meterpreter marker | per-conn | T1055 |
+| 1000013 | sqlmap user-agent | per-conn | T1190 |
+| 1000014 | Nikto user-agent | per-conn | T1595.002 |
+| 1000015 | webshell `?cmd=` | per-conn | T1505.003 |
+| 1000016 | DNS tunneling (long label) | per-conn | T1071.004 |
+| 1000017 | SSH on a non-standard port | per-conn | T1572 |
+| 1000018 | large ICMP payload | dsize>512 | T1048.003 |
+| 1000019 | large outbound transfer | 500 pkts / 30s | T1041 |
+| 1000020 | SMB exploit attempt | SMBv1 header | T1210 |
+
+> **About SID 1000003 (ARP).** Suricata 7.x/8.x reject `alert arp` at load time,
+> so this rule is **not** in `local.rules` — it ships separately as
+> `suricata/local-arp.rules` and `install-suricata.sh` deploys it only on builds
+> that accept it. On modern builds, ARP spoofing is detected by
+> `scripts/detect-arp.sh` (independent of the IDS), which is what
+> `make validate` and `make detect-arp` use.
 
 ## Why `threshold: type both`
 

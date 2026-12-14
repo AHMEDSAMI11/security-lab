@@ -1,0 +1,56 @@
+# =============================================================================
+#  security-lab :: docker-compose
+#    docker compose up -d            -> isolated vulnerable target only
+#    docker compose --profile full up -d   -> target + Kali attacker
+#
+#  Everything lives on a dedicated bridge (172.30.0.0/24). It does NOT touch
+#  your real LAN, and the framework's safety guard accepts it as RFC1918.
+# =============================================================================
+name: security-lab
+
+services:
+  target:
+    build:
+      context: ./target
+    image: security-lab/target:latest
+    container_name: sl-target
+    hostname: metasploitable
+    networks:
+      labnet:
+        ipv4_address: 172.30.0.10
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/22"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  attacker:
+    profiles: ["full"]
+    build:
+      context: ..
+      dockerfile: docker/attacker/Dockerfile
+    image: security-lab/attacker:latest
+    container_name: sl-attacker
+    hostname: kali
+    depends_on:
+      - target
+    networks:
+      labnet:
+        ipv4_address: 172.30.0.2
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    volumes:
+      - ..:/opt/security-lab
+    working_dir: /opt/security-lab
+    command: ["/bin/bash"]
+    tty: true
+    stdin_open: true
+
+networks:
+  labnet:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24

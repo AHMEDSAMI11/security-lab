@@ -6,7 +6,8 @@ SHELL := /bin/bash
 S := scripts
 
 .PHONY: help setup preflight recon brute arpspoof capture analyze \
-        suricata-install detect-start detect-stop detect-logs validate report run clean
+        exploit suggest web detect-arp \
+        suricata-install detect-start detect-stop detect-logs validate report report-html dashboard run clean
 
 help: ## show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -51,8 +52,26 @@ detect-logs: ## tail the fast.log alert stream
 validate: ## PURPLE LOOP: run attack(s), confirm Suricata detected them
 	@bash $(S)/06-purple-validate.sh $(or $(T),all)
 
+exploit: ## Metasploit RCE: make exploit NAME=list | NAME=vsftpd_234_backdoor
+	@bash $(S)/08-exploit.sh $(or $(NAME),list)
+
+suggest: ## Exploit-DB suggestions from the last nmap scan (searchsploit)
+	@bash $(S)/09-suggest.sh
+
+web: ## Web app testing: whatweb/nikto/gobuster/ffuf (+ SQLMAP_URL for sqlmap)
+	@bash $(S)/10-web.sh
+
+detect-arp: ## ARP-spoofing detector (Suricata can't load alert arp): SECS=15
+	@bash $(S)/detect-arp.sh $(or $(SECS),15)
+
 report: ## build the Markdown report from logs/ + analysis/
 	@bash $(S)/07-report.sh
+
+report-html: ## convert the Markdown report to HTML (and PDF if an engine exists)
+	@bash $(S)/12-report-html.sh $(MD)
+
+dashboard: ## eve.json -> standalone HTML dashboard + ATT&CK coverage
+	@bash $(S)/11-dashboard.sh $(EVE)
 
 run: ## full kill-chain demo: recon -> brute -> arpspoof -> analyze -> validate -> report
 	@bash $(S)/run-all.sh

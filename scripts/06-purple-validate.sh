@@ -7,7 +7,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 WHICH="${1:-all}"
-resolve_target
+authorize_attack "purple-team detection validation (runs live attacks)"
 
 RESULTS="${REPORTS_DIR}/validation-$(timestamp).txt"
 : > "${RESULTS}"
@@ -65,10 +65,29 @@ run_brute() {
   sleep 2; check_detected "ssh-bruteforce" 1000002
 }
 run_arpspoof() {
-  hdr "Attack: ARP spoof  (expect sid:1000003)"
+  # Suricata 7/8 cannot load `alert arp`, so this technique is proven with the
+  # out-of-band detector (plus a Suricata SID check when a build does support it).
+  hdr "Attack: ARP spoof  (expect ARP cache poisoning)"
+  local gw="${GATEWAY_IP:-$(detect_default_gw 2>/dev/null || true)}"
+  if [[ -z "${gw}" ]]; then warn "no gateway known -- skipping ARP technique"; return; fi
   mark_alert_epoch
-  timeout 12 arpspoof -i "${LAB_IFACE}" -t "${TARGET_IP}" "${GATEWAY_IP}" >/dev/null 2>&1 || true
-  sleep 2; check_detected "arp-spoof" 1000003
+  "${PROJECT_ROOT}/scripts/detect-arp.sh" 12 > "${LOGS_DIR}/arp-detect.out" 2>&1 &
+  local det=$!
+  sleep 1
+  timeout 10 arpspoof -i "${LAB_IFACE}" -t "${TARGET_IP}" "${gw}" >/dev/null 2>&1 || true
+  wait "${det}" 2>/dev/null || true
+  local base sid_hits=0
+  base="$(cat "${LOGS_DIR}/.alert_baseline" 2>/dev/null || echo 0)"
+  [[ -f "${SURICATA_FASTLOG}" ]] && sid_hits="$(tail -n "+$((base+1))" "${SURICATA_FASTLOG}" | grep -c -E ':1000003:' || true)"
+  if grep -q 'ARP POISONING DETECTED' "${LOGS_DIR}/arp-detect.out" || [[ "${sid_hits:-0}" -gt 0 ]]; then
+    ok "DETECTED: arp-spoof  (arp-detector${sid_hits:+, sid:1000003 x${sid_hits}})"
+    printf 'PASS  %-28s %s\n' "arp-spoof" "arp-detector" | tee -a "${RESULTS}"
+    pass=$((pass+1))
+  else
+    warn "MISSED:   arp-spoof (detector saw no poisoning)"
+    printf 'FAIL  %-28s %s\n' "arp-spoof" "(no poisoning seen)" | tee -a "${RESULTS}"
+    fail=$((fail+1))
+  fi
 }
 
 case "${WHICH}" in

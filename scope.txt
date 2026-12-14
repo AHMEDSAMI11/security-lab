@@ -1,0 +1,14 @@
+# =============================================================================
+#  security-lab :: authorized scope
+#  The ONLY hosts/CIDRs the framework is allowed to attack. Anything not listed
+#  here is refused *before* a packet is sent, on top of the RFC1918 guard.
+#
+#  One entry per line. A bare IP or a CIDR. Comments (#) and blanks are ignored.
+#  Put your lab target here. Examples:
+#
+#    192.168.56.101
+#    192.168.56.0/24
+#    172.30.0.0/24          # the docker-compose lab
+#
+#  `make setup` appends the target you enter automatically.
+# =============================================================================

@@ -4,7 +4,16 @@ captures/*.pcapng
 analysis/*
 logs/*
 reports/pentest-report-*.md
+reports/pentest-report-*.html
+reports/pentest-report-*.pdf
+reports/dashboard-*.html
+reports/dashboard-*.json
+reports/arp-detect-*.txt
 reports/validation-*.txt
 !captures/.gitkeep
 !analysis/.gitkeep
 !logs/.gitkeep
+
+# python
+__pycache__/
+*.pyc

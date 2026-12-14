@@ -72,7 +72,17 @@ SURICATA_RULE_SRC="\${SURICATA_RULE_SRC:-${SURICATA_RULE_SRC}}"
 
 WARMUP_SECS="\${WARMUP_SECS:-${WARMUP_SECS}}"
 ALLOW_NONLAB="\${ALLOW_NONLAB:-0}"
+SCOPE_FILE="\${SCOPE_FILE:-scope.txt}"
+ASSUME_YES="\${ASSUME_YES:-0}"
 EOF
+
+# --- record the target in the explicit scope allowlist ----------------------
+SCOPE_TXT="${PROJECT_ROOT}/${SCOPE_FILE}"
+touch "${SCOPE_TXT}"
+if ! grep -qxF "${TARGET_IP}" "${SCOPE_TXT}" 2>/dev/null; then
+  printf '%s\n' "${TARGET_IP}" >> "${SCOPE_TXT}"
+fi
+ok "scope.txt: ${TARGET_IP} authorized"
 
 hdr "Saved"
 printf '  %-14s %s\n' "interface"   "${LAB_IFACE}"

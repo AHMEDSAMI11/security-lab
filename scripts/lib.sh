@@ -142,6 +142,73 @@ require_lab_target() {
   return 0
 }
 
+# --- Scope allowlist + explicit authorization gate --------------------------
+# The scope file is an explicit allowlist layered on top of the RFC1918 guard.
+_scope_path() {
+  case "${SCOPE_FILE}" in
+    /*) printf '%s' "${SCOPE_FILE}" ;;
+    *)  printf '%s' "${PROJECT_ROOT}/${SCOPE_FILE}" ;;
+  esac
+}
+scope_entries() {
+  local f; f="$(_scope_path)"
+  [[ -f "$f" ]] || return 0
+  sed -e 's/#.*//' -e 's/[[:space:]]//g' "$f" | grep -vE '^$' || true
+}
+
+# True (0) if $1 is covered by an entry in the scope file.
+in_scope() {
+  local ip="${1:-$TARGET_IP}" e
+  while IFS= read -r e; do
+    [[ -z "$e" ]] && continue
+    if [[ "$e" == */* ]]; then
+      _ip_in_cidr "$ip" "$e" && return 0
+    else
+      [[ "$ip" == "$e" ]] && return 0
+    fi
+  done < <(scope_entries)
+  return 1
+}
+
+# Die unless the target is explicitly listed in the scope file.
+enforce_scope() {
+  local ip="${1:-$TARGET_IP}" f
+  f="$(_scope_path)"
+  if [[ ! -f "$f" ]]; then
+    warn "no scope file (${SCOPE_FILE}) — relying on the RFC1918 guard alone"
+    return 0
+  fi
+  if in_scope "$ip"; then
+    ok "scope: ${ip} is authorized in ${SCOPE_FILE}"
+    return 0
+  fi
+  die "SCOPE REFUSAL: ${ip} is not listed in ${SCOPE_FILE}. Add it explicitly (or run 'make setup') before attacking."
+}
+
+# Interactive "type YES" gate. Skipped only via ASSUME_YES=1.
+confirm_action() {
+  local label="${1:-live attack}" ans
+  if [[ "${ASSUME_YES}" == "1" ]]; then
+    warn "ASSUME_YES=1 — skipping the authorization prompt"
+    return 0
+  fi
+  printf '\n%s%s  AUTHORIZATION REQUIRED  %s\n' "${C_BOLD}" "${C_R}" "${C_N}" >&2
+  printf '  action : %s\n' "${label}" >&2
+  printf '  target : %s\n' "${TARGET_IP}" >&2
+  if [[ ! -t 0 ]] && ! { : < /dev/tty; } 2>/dev/null; then
+    die "non-interactive shell and not authorized (set ASSUME_YES=1 to proceed)"
+  fi
+  ans="$(_prompt "Type YES to authorize")"
+  [[ "$ans" == "YES" ]] || die "not authorized (got '${ans}'); aborting before sending packets"
+}
+
+# One-stop gate every offensive script runs: resolve target -> scope -> confirm.
+authorize_attack() {
+  resolve_target
+  enforce_scope "${TARGET_IP}"
+  confirm_action "${1:-live attack}"
+}
+
 # Verify the interface exists and is up.
 require_iface() {
   local ifc="${1:-$LAB_IFACE}"

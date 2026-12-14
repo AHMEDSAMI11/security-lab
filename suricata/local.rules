@@ -24,13 +24,10 @@ alert tcp any any -> $HOME_NET 22 ( \
   sid:1000002; rev:1;)
 
 # --- 1000003  ARP spoofing / cache poisoning --------------------------------
-alert arp any any -> any any ( \
-  msg:"LAB ARP spoofing / cache poisoning (gratuitous ARP reply)"; \
-  arp.opcode:2; \
-  threshold: type both, track by_src, count 5, seconds 5; \
-  classtype:attempted-mitm; \
-  metadata:mitre_technique_id T1557.002, mitre_tactic Credential_Access; \
-  sid:1000003; rev:1;)
+# NOTE: reserved SID. `alert arp` is NOT accepted by Suricata 7/8 (ARP is not
+# an app-layer protocol), so this detection lives in the optional file
+# suricata/local-arp.rules and is enabled only where the build supports it.
+# ARP spoofing is detected out-of-band by scripts/detect-arp.sh regardless.
 
 # --- 1000004  ICMP echo sweep (host discovery) ------------------------------
 alert icmp any any -> $HOME_NET any ( \
@@ -92,3 +89,91 @@ alert tcp any any -> $HOME_NET 445 ( \
   classtype:attempted-admin; \
   metadata:mitre_technique_id T1021.002, mitre_tactic Lateral_Movement; \
   sid:1000010; rev:1;)
+
+# --- 1000011  Reverse shell via netcat --------------------------------------
+alert tcp any any -> any any ( \
+  msg:"LAB Reverse shell (netcat with -e)"; \
+  flow:established; \
+  content:"nc "; content:"-e"; content:"/bin/"; nocase; \
+  classtype:shellcode-detect; \
+  metadata:mitre_technique_id T1059.004, mitre_tactic Execution; \
+  sid:1000011; rev:1;)
+
+# --- 1000012  Meterpreter / staged payload marker ---------------------------
+alert tcp any any -> any any ( \
+  msg:"LAB Meterpreter session marker"; \
+  flow:established; \
+  content:"METERPRETER"; nocase; \
+  classtype:shellcode-detect; \
+  metadata:mitre_technique_id T1055, mitre_tactic Execution; \
+  sid:1000012; rev:1;)
+
+# --- 1000013  sqlmap user-agent ---------------------------------------------
+alert http any any -> $HOME_NET any ( \
+  msg:"LAB sqlmap SQL-injection scanner (user-agent)"; \
+  flow:to_server,established; \
+  http.user_agent; content:"sqlmap"; nocase; \
+  classtype:web-application-attack; \
+  metadata:mitre_technique_id T1190, mitre_tactic Initial_Access; \
+  sid:1000013; rev:1;)
+
+# --- 1000014  Nikto web scanner ---------------------------------------------
+alert http any any -> $HOME_NET any ( \
+  msg:"LAB Nikto web vulnerability scanner (user-agent)"; \
+  flow:to_server,established; \
+  http.user_agent; content:"Nikto"; nocase; \
+  classtype:web-application-attack; \
+  metadata:mitre_technique_id T1595.002, mitre_tactic Reconnaissance; \
+  sid:1000014; rev:1;)
+
+# --- 1000015  Webshell command execution ------------------------------------
+alert http any any -> $HOME_NET any ( \
+  msg:"LAB Possible webshell command execution (?cmd=)"; \
+  flow:to_server,established; \
+  http.uri; content:"cmd="; nocase; \
+  classtype:web-application-attack; \
+  metadata:mitre_technique_id T1505.003, mitre_tactic Persistence; \
+  sid:1000015; rev:1;)
+
+# --- 1000016  DNS tunneling (abnormally long query label) -------------------
+alert dns $HOME_NET any -> any any ( \
+  msg:"LAB Possible DNS tunneling (very long query label)"; \
+  dns.query; pcre:"/^.{50,}\./"; \
+  classtype:bad-unknown; \
+  metadata:mitre_technique_id T1071.004, mitre_tactic Command_and_Control; \
+  sid:1000016; rev:1;)
+
+# --- 1000017  SSH over a non-standard port (tunneling) ----------------------
+alert tcp $HOME_NET any -> any !22 ( \
+  msg:"LAB SSH over non-standard port (possible tunneling)"; \
+  flow:to_server,established; \
+  content:"SSH-2.0"; depth:8; \
+  classtype:policy-violation; \
+  metadata:mitre_technique_id T1572, mitre_tactic Command_and_Control; \
+  sid:1000017; rev:1;)
+
+# --- 1000018  Large ICMP payload (possible ICMP tunnel) ---------------------
+alert icmp $HOME_NET any -> any any ( \
+  msg:"LAB Large ICMP payload (possible ICMP tunnel)"; \
+  itype:8; dsize:>512; \
+  classtype:bad-unknown; \
+  metadata:mitre_technique_id T1048.003, mitre_tactic Exfiltration; \
+  sid:1000018; rev:1;)
+
+# --- 1000019  Large outbound transfer (possible exfiltration) ---------------
+alert tcp $HOME_NET any -> any any ( \
+  msg:"LAB Large outbound transfer (possible exfiltration)"; \
+  flow:to_server,established; dsize:>1400; \
+  threshold: type both, track by_src, count 500, seconds 30; \
+  classtype:policy-violation; \
+  metadata:mitre_technique_id T1041, mitre_tactic Exfiltration; \
+  sid:1000019; rev:1;)
+
+# --- 1000020  SMB exploit attempt (e.g. EternalBlue-style) ------------------
+alert tcp any any -> $HOME_NET 445 ( \
+  msg:"LAB SMB exploit attempt (SMBv1 header on :445)"; \
+  flow:to_server,established; \
+  content:"|ff 53 4d 42|"; depth:4; \
+  classtype:attempted-admin; \
+  metadata:mitre_technique_id T1210, mitre_tactic Lateral_Movement; \
+  sid:1000020; rev:1;)
