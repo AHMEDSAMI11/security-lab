@@ -17,3 +17,6 @@ reports/validation-*.txt
 # python
 __pycache__/
 *.pyc
+
+# screenshot scratch (docs helper output)
+.shots/

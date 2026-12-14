@@ -7,11 +7,23 @@ S := scripts
 
 .PHONY: help setup preflight recon brute arpspoof capture analyze \
         exploit suggest web detect-arp \
-        suricata-install detect-start detect-stop detect-logs validate report report-html dashboard run clean
+        suricata-install detect-start detect-stop detect-logs validate report report-html dashboard run clean \
+        test lint
 
 help: ## show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 	  | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-18s\033[0m %s\n",$$1,$$2}'
+
+test: ## run the bats suite (tests/*.bats)
+	@if command -v bats >/dev/null 2>&1; then bats --print-output-on-failure tests/*.bats; \
+	else echo "bats not installed — see tests/README or 'apt install bats'"; exit 1; fi
+
+lint: ## bash -n + shellcheck on every script
+	@fail=0; for f in scripts/*.sh suricata/*.sh docker/target/*.sh; do bash -n "$$f" || fail=1; done; \
+	 if command -v shellcheck >/dev/null 2>&1; then \
+	   shellcheck --severity=error --exclude=SC1091,SC1090 scripts/*.sh suricata/*.sh || fail=1; \
+	 else echo "shellcheck not installed (skipped)"; fi; \
+	 [ "$$fail" -eq 0 ] && echo "lint OK"
 
 setup: ## interactive wizard — prompts for the target IP (and the rest)
 	@bash $(S)/setup.sh

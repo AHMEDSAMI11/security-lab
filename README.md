@@ -1,15 +1,34 @@
+<div align="center">
+
+<img src="docs/assets/banner.png" alt="security-lab — offensive + defensive lab framework" width="960">
+
 # security-lab
 
-**Repo:** https://github.com/AHMEDSAMI11/security-lab
+**A config-driven offensive + defensive lab framework — attack, capture, then *prove the IDS caught it*.**
+
+[![CI](https://github.com/AHMEDSAMI11/security-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/AHMEDSAMI11/security-lab/actions/workflows/ci.yml)
+[![Tests](https://img.shields.io/badge/bats-46%20passing-3fb950)](#verification)
+[![shellcheck](https://img.shields.io/badge/shellcheck-clean-3fb950)](#verification)
+[![Suricata](https://img.shields.io/badge/Suricata-7.x%20%7C%208.x-e34f26)](suricata/local.rules)
+[![License](https://img.shields.io/badge/use-authorized%20lab%20only-critical)](README.md#license--ethics)
+
+[**Quick start**](#quick-start) · [**Kill chain**](#the-kill-chain--detection-map) · [**Screenshots**](#screenshots) · [**Docs**](docs/)
+
+</div>
+
+---
 
 A self-contained **offensive + defensive lab framework** for a Kali ⇄ Metasploitable
 pair on an isolated host-only network. It runs a realistic kill chain
-(recon → brute force → ARP-spoof MITM), captures the traffic, auto-analyses the
-pcap, and then **proves that Suricata detected every step** (purple-team loop).
+(recon → brute force → ARP-spoof MITM → exploitation → web testing), captures the
+traffic, auto-analyses the pcap, and then **proves that Suricata detected every
+step** (purple-team loop). One `lab.conf` drives everything — **no IP is ever
+hard-coded**.
 
-> **Scope & safety.** Everything is driven by `lab.conf` and gated by a
-> hard-coded guard in `scripts/lib.sh` that refuses any target outside
-> `LAB_NET` and any non-RFC1918 address. Attacks stay on the lab wire.
+> **Scope & safety.** Everything is gated by a hard-coded guard in
+> `scripts/lib.sh` that refuses any target outside `LAB_NET` and any
+> non-RFC1918 address, **plus** an explicit `scope.txt` allowlist and a typed
+> `YES` confirmation. Attacks stay on the lab wire.
 
 ---
 
@@ -141,6 +160,36 @@ detection-proof loop works.
 
 ---
 
+## Screenshots
+
+Real output, captured from a running framework (no mock-ups).
+
+**One command surface — every phase is a `make` target**
+
+<img src="docs/assets/shot-make-help.png" alt="make help" width="820">
+
+**Exploitation track — Metasploit resource modules you can run by name**
+
+<img src="docs/assets/shot-exploit-modules.png" alt="make exploit NAME=list" width="780">
+
+**Out-of-band ARP-spoof detector** (Suricata 7/8 cannot load `alert arp`)
+
+<img src="docs/assets/shot-arp-detector.png" alt="detect-arp.sh" width="820">
+
+**Suricata dashboard — events, alerts, and MITRE ATT&CK coverage**
+
+<img src="docs/assets/shot-dashboard.png" alt="make dashboard" width="900">
+
+**Evidence report — Markdown → HTML/PDF (built-in renderer, no pandoc needed)**
+
+<img src="docs/assets/shot-report.png" alt="make report-html" width="760">
+
+**Test suite — the guards, scope gate and analysis pipeline are all covered**
+
+<img src="docs/assets/shot-tests.png" alt="bats tests" width="640">
+
+---
+
 ## Configuration reference (lab.conf)
 
 Values are resolved in this order: **interactive prompt → environment variable
@@ -172,6 +221,26 @@ Extra tracks pull extra tools, and every script degrades gracefully when one is
 missing: `metasploit-framework` (exploit), `exploitdb`/searchsploit (suggest),
 `whatweb nikto gobuster ffuf sqlmap` (web). For HTML→PDF reports install one of
 `pandoc`+LaTeX, `weasyprint`, or `wkhtmltopdf` (HTML alone needs nothing extra).
+
+---
+
+## Verification
+
+What CI checks on every push (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml)):
+
+| Job | Checks |
+|-----|--------|
+| **Lint** | `bash -n` on every script + `shellcheck --severity=error` |
+| **Tests** | `bats tests/*.bats` — **46/46 pass** (guards, scope gate, config, analysis, rules, reporting) |
+| **Suricata rules** | `local.rules` compiles in a live Suricata container (19/19 loaded) |
+| **Docker target** | the vulnerable target image builds and serves its decoys |
+
+Reproduce locally:
+
+```bash
+make test        # bats suite
+make lint        # bash -n + shellcheck
+```
 
 ## License / ethics
 
