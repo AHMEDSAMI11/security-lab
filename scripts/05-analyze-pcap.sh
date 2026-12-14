@@ -25,9 +25,11 @@ if have tshark; then
   CAPS=(-r "${PCAP}")
 
   say "--- Protocol hierarchy -------------------------------------------"
-  tshark "${CAPS[@]}" -q -z io,phs 2>/dev/null | tee -a "${OUT}"; say
+  tshark "${CAPS[@]}" -q -z io,phs 2>/dev/null | tee -a "${OUT}" || true
+  say
   say "--- Conversations (IPv4) -----------------------------------------"
-  tshark "${CAPS[@]}" -q -z conv,ip 2>/dev/null | tee -a "${OUT}"; say
+  tshark "${CAPS[@]}" -q -z conv,ip 2>/dev/null | tee -a "${OUT}" || true
+  say
 else
   warn "tshark missing; using tcpdump summary only"
 fi
@@ -36,9 +38,9 @@ summary_filter() {
   local label="$1" filter="$2"
   say "--- ${label}  [filter: ${filter}] --------------------------------"
   if have tshark; then
-    tshark -r "${PCAP}" -Y "${filter}" 2>/dev/null | head -40 | tee -a "${OUT}"
+    tshark -r "${PCAP}" -Y "${filter}" 2>/dev/null | head -40 | tee -a "${OUT}" || true
   else
-    tcpdump -nn -r "${PCAP}" "${filter}" 2>/dev/null | head -40 | tee -a "${OUT}"
+    tcpdump -nn -r "${PCAP}" "${filter}" 2>/dev/null | head -40 | tee -a "${OUT}" || true
   fi
   say
 }
