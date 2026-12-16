@@ -177,3 +177,15 @@ alert tcp any any -> $HOME_NET 445 ( \
   classtype:attempted-admin; \
   metadata:mitre_technique_id T1210, mitre_tactic Lateral_Movement; \
   sid:1000020; rev:1;)
+
+# --- 1000021  FTP login-failure burst (FTP brute force, 14-ftp-enum.sh) -----
+# The FTP server's "530 Login incorrect" replies come FROM the target, so this
+# rule watches the response side and tracks the receiving brute-forcer.
+alert tcp $HOME_NET 21 -> any any ( \
+  msg:"LAB FTP login-failure burst (FTP brute force in progress)"; \
+  flow:established,to_client; \
+  content:"530 "; \
+  threshold: type both, track by_dst, count 10, seconds 30; \
+  classtype:attempted-admin; \
+  metadata:mitre_technique_id T1110.001, mitre_tactic Credential_Access; \
+  sid:1000021; rev:1;)

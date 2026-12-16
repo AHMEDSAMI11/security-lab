@@ -1,0 +1,16 @@
+msfadmin
+user
+root
+service
+postgres
+ftp
+admin
+guest
+test
+sys
+klog
+daemon
+bin
+www-data
+sshd
+nobody
