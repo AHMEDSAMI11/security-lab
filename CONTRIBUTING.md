@@ -19,7 +19,7 @@ defaults from `lab.conf`.
 
 ```bash
 make lint    # bash -n + shellcheck (errors only)
-make test    # bats suite — keep it green (currently 46/46)
+make test    # bats suite — keep it green (currently 65/65)
 ```
 
 CI runs the same, plus compiling `suricata/local.rules` in a live Suricata
@@ -42,3 +42,19 @@ container and a Docker target smoke test.
 Drop a Metasploit resource script in `exploits/` using the `__RHOSTS__` /
 `__LHOST__` placeholders; `scripts/08-exploit.sh` substitutes them. Then add the
 name to the module table in that script so `make exploit NAME=list` shows it.
+
+## Adding a GUI module
+
+1. Add the `make` target in the `Makefile` (tab-indented recipes) and the script
+   in `scripts/` following the house style (`source lib.sh`, guard first,
+   graceful tool checks, artifacts under `logs/`).
+2. Register the module in `module_catalog()` in `gui/serve.py`: id, make target,
+   phase, kind (`info` / `attack` / `purple` / `report` / `ids`), description,
+   parameters and the CLI hint shown on the card.
+3. Anything that sends packets must use `kind: "attack"` so the GUI enforces the
+   typed-YES modal before it ever runs.
+4. Add a bats test (`tests/`) — stub the tools your module needs and assert on
+   the artifacts; see `tests/modules.bats` for the pattern.
+
+The GUI is stdlib-only on purpose: no frameworks, no build step, no new runtime
+dependencies for a pentest box.

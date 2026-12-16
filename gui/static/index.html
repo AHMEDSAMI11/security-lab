@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>security-lab :: control room</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 12l2.4 2.4L15.8 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div>
+      <h1>security-lab <span class="dim">:: control room</span></h1>
+      <p class="tagline">authorized lab use only — every run re-executes the guards in <code>scripts/lib.sh</code></p>
+    </div>
+  </div>
+  <div class="chips">
+    <span id="chip-guard" class="chip">guard …</span>
+    <span id="chip-ids" class="chip">suricata …</span>
+    <span id="chip-job" class="chip">idle</span>
+  </div>
+</header>
+
+<nav id="tabs">
+  <button data-tab="dashboard" class="active">Dashboard</button>
+  <button data-tab="terminal">Terminal</button>
+  <button data-tab="detection">Detection</button>
+  <button data-tab="config">Config</button>
+  <button data-tab="files">Files</button>
+</nav>
+
+<main>
+
+<!-- ============================ DASHBOARD ============================ -->
+<section id="tab-dashboard" class="tab active">
+  <div id="status-grid" class="status-grid"></div>
+  <div id="missing-tools" class="banner warn hidden"></div>
+  <div id="modules"></div>
+</section>
+
+<!-- ============================ TERMINAL ============================= -->
+<section id="tab-terminal" class="tab">
+  <div class="term-bar">
+    <div class="term-meta">
+      <strong id="job-label">no job yet</strong>
+      <span id="job-status" class="chip">idle</span>
+      <span id="job-exit" class="dim"></span>
+      <span id="job-dur" class="dim"></span>
+    </div>
+    <div class="term-counters">
+      <span class="ok">ok <b id="c-ok">0</b></span>
+      <span class="warn">warn <b id="c-warn">0</b></span>
+      <span class="err">err <b id="c-err">0</b></span>
+      <span class="dim" id="c-lines">0 lines</span>
+    </div>
+    <div class="term-actions">
+      <label class="dim"><input type="checkbox" id="autoscroll" checked> follow</label>
+      <button id="btn-stop" class="btn danger">Stop job</button>
+      <button id="btn-clear" class="btn ghost">Clear</button>
+    </div>
+  </div>
+  <pre id="term" class="term"></pre>
+</section>
+
+<!-- ============================ DETECTION ============================ -->
+<section id="tab-detection" class="tab">
+  <div class="det-head">
+    <div id="ids-status" class="status-grid"></div>
+    <div class="det-actions">
+      <button class="btn" data-run="detect-start">Start Suricata</button>
+      <button class="btn" data-run="detect-stop">Stop Suricata</button>
+      <button class="btn" data-run="suricata-install">Install / deploy rules</button>
+      <button id="btn-det-refresh" class="btn ghost">Refresh</button>
+    </div>
+  </div>
+  <p class="hint" id="det-perm-hint"></p>
+  <h3>fast.log — latest alerts</h3>
+  <pre id="fastlog" class="term small">…</pre>
+  <h3>eve.json — alert summary (grouped by SID)</h3>
+  <table id="eve-table" class="tbl">
+    <thead><tr><th>SID</th><th>count</th><th>action</th><th>signature</th><th>last seen</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</section>
+
+<!-- ============================= CONFIG ============================== -->
+<section id="tab-config" class="tab">
+  <div class="cfg-cols">
+    <div class="cfg-pane">
+      <div class="pane-head">
+        <h3>lab.conf</h3>
+        <button id="btn-save-conf" class="btn">Save lab.conf</button>
+      </div>
+      <div id="conf-form"></div>
+      <div id="conf-errors" class="banner err hidden"></div>
+      <div id="guard-preview" class="guard-preview"></div>
+    </div>
+    <div class="cfg-pane">
+      <div class="pane-head">
+        <h3>scope.txt — attack allowlist</h3>
+        <button id="btn-save-scope" class="btn">Save scope.txt</button>
+      </div>
+      <textarea id="scope-text" spellcheck="false" rows="18"></textarea>
+      <div class="hint">One IP or CIDR per line; <code>#</code> comments. The shell guard re-checks every run.</div>
+      <div id="scope-chips" class="chips"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== FILES ============================== -->
+<section id="tab-files" class="tab">
+  <div class="files-cols">
+    <div class="files-nav">
+      <div id="file-dirs" class="chips"></div>
+      <div id="files-crumb" class="crumb">logs/</div>
+      <table id="files-table" class="tbl">
+        <thead><tr><th>name</th><th>size</th><th>modified</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="files-view">
+      <div class="pane-head">
+        <h3 id="file-title">pick a file</h3>
+        <button id="btn-file-close" class="btn ghost hidden">Close</button>
+      </div>
+      <pre id="file-view" class="term small"></pre>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- authorization modal -->
+<div id="modal" class="modal-back hidden">
+  <div class="modal">
+    <h3>Authorization required</h3>
+    <div id="modal-body"></div>
+    <label>Type <code>YES</code> to authorize</label>
+    <input id="modal-input" autocomplete="off" spellcheck="false" placeholder="YES">
+    <div class="modal-actions">
+      <button id="modal-cancel" class="btn ghost">Cancel</button>
+      <button id="modal-go" class="btn danger">Run attack</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<footer>
+  GUI = a front-end over the same <code>scripts/</code> — <code>make recon</code> still works exactly as before.
+  The web server binds to 127.0.0.1 and cannot bypass the scope/RFC1918 guard.
+</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

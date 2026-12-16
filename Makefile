@@ -6,9 +6,9 @@ SHELL := /bin/bash
 S := scripts
 
 .PHONY: help setup preflight recon brute arpspoof capture analyze \
-        exploit suggest web detect-arp \
+        exploit suggest web smb-enum ftp-enum detect-arp \
         suricata-install detect-start detect-stop detect-logs validate report report-html dashboard run clean \
-        test lint
+        gui test lint
 
 help: ## show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -73,6 +73,12 @@ suggest: ## Exploit-DB suggestions from the last nmap scan (searchsploit)
 web: ## Web app testing: whatweb/nikto/gobuster/ffuf (+ SQLMAP_URL for sqlmap)
 	@bash $(S)/10-web.sh
 
+smb-enum: ## SMB/Samba enumeration: NetBIOS, anonymous shares, enum4linux, NSE
+	@bash $(S)/13-smb-enum.sh
+
+ftp-enum: ## FTP enumeration: ftp-anon/syst/bounce NSE (add BRUTE=1 for hydra)
+	@bash $(S)/14-ftp-enum.sh
+
 detect-arp: ## ARP-spoofing detector (Suricata can't load alert arp): SECS=15
 	@bash $(S)/detect-arp.sh $(or $(SECS),15)
 
@@ -87,6 +93,9 @@ dashboard: ## eve.json -> standalone HTML dashboard + ATT&CK coverage
 
 run: ## full kill-chain demo: recon -> brute -> arpspoof -> analyze -> validate -> report
 	@bash $(S)/run-all.sh
+
+gui: ## zero-dependency web GUI (control room): make gui [PORT=8000 HOST=127.0.0.1]
+	@python3 gui/serve.py --port "$(or $(PORT),8000)" --host "$(or $(HOST),127.0.0.1)"
 
 clean: ## remove generated captures/analysis/reports (asks first)
 	@read -p "delete captures/ analysis/ logs/ reports/? [y/N] " a; \

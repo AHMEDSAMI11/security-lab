@@ -7,7 +7,7 @@
 **A config-driven offensive + defensive lab framework — attack, capture, then *prove the IDS caught it*.**
 
 [![CI](https://github.com/AHMEDSAMI11/security-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/AHMEDSAMI11/security-lab/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/bats-46%20passing-3fb950)](#verification)
+[![Tests](https://img.shields.io/badge/bats-65%20passing-3fb950)](#verification)
 [![shellcheck](https://img.shields.io/badge/shellcheck-clean-3fb950)](#verification)
 [![Suricata](https://img.shields.io/badge/Suricata-7.x%20%7C%208.x-e34f26)](suricata/local.rules)
 [![License](https://img.shields.io/badge/use-authorized%20lab%20only-critical)](README.md#license--ethics)
@@ -20,10 +20,11 @@
 
 A self-contained **offensive + defensive lab framework** for a Kali ⇄ Metasploitable
 pair on an isolated host-only network. It runs a realistic kill chain
-(recon → brute force → ARP-spoof MITM → exploitation → web testing), captures the
-traffic, auto-analyses the pcap, and then **proves that Suricata detected every
-step** (purple-team loop). One `lab.conf` drives everything — **no IP is ever
-hard-coded**.
+(recon → brute force → ARP-spoof MITM → SMB/FTP enumeration → exploitation → web
+testing), captures the traffic, auto-analyses the pcap, and then **proves that
+Suricata detected every step** (purple-team loop). One `lab.conf` drives
+everything — **no IP is ever hard-coded**. A **zero-dependency web GUI**
+(`make gui`) drives the whole framework from the browser.
 
 > **Scope & safety.** Everything is gated by a hard-coded guard in
 > `scripts/lib.sh` that refuses any target outside `LAB_NET` and any
@@ -39,11 +40,13 @@ hard-coded**.
 | Copy-pasted one-off commands | One config file drives every script |
 | No safety rails | RFC1918 guard **plus** a `scope.txt` allowlist + typed YES gate |
 | Manual Wireshark filtering | `make analyze` auto-produces a protocol/conv/SSH report |
-| Hand-typed Suricata rule | 19 MITRE-tagged rules + an out-of-band ARP detector |
+| Hand-typed Suricata rule | 20 MITRE-tagged rules + an out-of-band ARP detector |
 | "Did it work?" by eyeballing | `make validate` runs the attack **and** confirms the detection fired |
 | Ad-hoc notes | `make report` / `make report-html` / `make dashboard` emit evidence |
 | Manual exploit hunting | `make suggest` (searchsploit) + `make exploit` (Metasploit modules) |
 | Nothing for web apps | `make web` (whatweb/nikto/gobuster/ffuf/sqlmap) |
+| Nothing for SMB/FTP | `make smb-enum` / `make ftp-enum` (new enumeration modules) |
+| Terminal-only operation | `make gui` — browser control room with a live terminal, config editor and detection center |
 
 ---
 
@@ -68,8 +71,13 @@ security-lab/
 │   ├── 10-web.sh            # whatweb/nikto/gobuster/ffuf (+sqlmap)
 │   ├── 11-dashboard.sh      # eve.json → HTML dashboard + ATT&CK coverage
 │   ├── 12-report-html.sh    # Markdown report → HTML/PDF
+│   ├── 13-smb-enum.sh       # SMB enumeration (NetBIOS, shares, enum4linux, NSE)
+│   ├── 14-ftp-enum.sh       # FTP enumeration (+ BRUTE=1 hydra stage)
 │   ├── detect-arp.sh        # out-of-band ARP-spoof detector
 │   └── run-all.sh           # the whole chain, end to end
+├── gui/                     # zero-dependency web GUI (make gui)
+│   ├── serve.py             # stdlib HTTP server + job manager + SSE
+│   └── static/              # dashboard UI (vanilla HTML/CSS/JS)
 ├── exploits/                # Metasploit .rc modules (vsftpd, Samba, IRC, ...)
 ├── suricata/
 │   ├── local.rules          # custom detections (MITRE tagged)
@@ -119,6 +127,8 @@ make analyze            # pcap → evidence
 make exploit NAME=list                    # list Metasploit modules
 make exploit NAME=vsftpd_234_backdoor     # run one against the target
 make web                                  # whatweb/nikto/gobuster (+SQLMAP_URL=...)
+make smb-enum                             # SMB shares/users (new)
+make ftp-enum                             # FTP anonymous access (new; BRUTE=1 adds hydra)
 
 # 6. purple loop: attack AND confirm detection
 make validate T=all
@@ -128,6 +138,10 @@ make detect-arp SECS=15  # standalone ARP-spoof check (Suricata can't alert on A
 make report              # Markdown
 make report-html         # HTML (and PDF where an engine is installed)
 make dashboard           # eve.json → HTML dashboard + ATT&CK coverage
+
+# 8. the same thing from a browser (zero dependencies)
+make gui                 # http://127.0.0.1:8000 — dashboard, live terminal,
+                         # detection center, config editor, file viewer
 ```
 
 Everything in one shot: `make run`.
@@ -147,6 +161,8 @@ Everything in one shot: `make run`.
 | SMB access / exploit | any | sid 1000010 / 1000020 | T1021.002 / T1210 |
 | Reverse shell / meterpreter | `08-exploit.sh` | sid 1000011 / 1000012 | T1059 / T1055 |
 | Web scanners / webshell | `10-web.sh` | sid 1000013 / 1000014 / 1000015 | T1190 / T1595 / T1505.003 |
+| **SMB enumeration** | `13-smb-enum.sh` | sid 1000010 / 1000020 | T1021.002 / T1210 |
+| **FTP enumeration / brute** | `14-ftp-enum.sh` | sid 1000021 (530-failure burst) | T1110.001 |
 | Tunneling / exfiltration | any | sid 1000016–1000019 | T1071.004 / T1572 / T1048 / T1041 |
 
 > **Why ARP is special.** Suricata 7.x/8.x reject `alert arp` at load time
@@ -163,6 +179,22 @@ detection-proof loop works.
 ## Screenshots
 
 Real output, captured from a running framework (no mock-ups).
+
+**Web GUI — the control room (`make gui`): every phase as a card, guard + scope status up top**
+
+<img src="docs/assets/shot-gui-dashboard.png" alt="GUI dashboard" width="900">
+
+**Web GUI — live terminal with a real run streaming through SSE (counters + exit code)**
+
+<img src="docs/assets/shot-gui-terminal.png" alt="GUI live terminal" width="900">
+
+**Web GUI — detection center (Suricata status, fast.log tail, eve.json alert summary)**
+
+<img src="docs/assets/shot-gui-detection.png" alt="GUI detection center" width="900">
+
+**Web GUI — lab.conf / scope.txt editor with a live safety-guard preview**
+
+<img src="docs/assets/shot-gui-config.png" alt="GUI config editor" width="900">
 
 **One command surface — every phase is a `make` target**
 
@@ -217,6 +249,11 @@ overrides for one command, and nothing is hard-coded.
 Core (Kali or any Debian): `nmap hydra tcpdump tshark arpspoof iproute2 python3
 suricata`. Install Suricata via `make suricata-install`.
 
+The **GUI** needs nothing beyond `python3` (stdlib only — no pip install). It
+binds to `127.0.0.1:8000` by default and refuses to bind elsewhere unless
+`GUI_ALLOW_REMOTE=1`. IDS actions inside the GUI (start/stop, reading logs) need
+root — run `sudo make gui` for those, everything else works unprivileged.
+
 Extra tracks pull extra tools, and every script degrades gracefully when one is
 missing: `metasploit-framework` (exploit), `exploitdb`/searchsploit (suggest),
 `whatweb nikto gobuster ffuf sqlmap` (web). For HTML→PDF reports install one of
@@ -231,8 +268,8 @@ What CI checks on every push (see [`.github/workflows/ci.yml`](.github/workflows
 | Job | Checks |
 |-----|--------|
 | **Lint** | `bash -n` on every script + `shellcheck --severity=error` |
-| **Tests** | `bats tests/*.bats` — **46/46 pass** (guards, scope gate, config, analysis, rules, reporting) |
-| **Suricata rules** | `local.rules` compiles in a live Suricata container (19/19 loaded) |
+| **Tests** | `bats tests/*.bats` — **65/65 pass** (guards, scope gate, config, analysis, rules, reporting, new SMB/FTP modules, GUI server API) |
+| **Suricata rules** | `local.rules` compiles in a live Suricata container (20/20 loaded) |
 | **Docker target** | the vulnerable target image builds and serves its decoys |
 
 Reproduce locally:

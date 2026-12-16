@@ -26,6 +26,22 @@ Every offensive script refuses to act until **all** of these pass:
 `ALLOW_NONLAB=1` exists for unusual topologies, but overriding the guard is an
 explicit, deliberate act.
 
+### The web GUI (`make gui`)
+
+The GUI is a front-end over the same scripts, so every rule above still applies.
+On top of that it:
+
+- binds to **127.0.0.1 only** and refuses other addresses without
+  `GUI_ALLOW_REMOTE=1`;
+- requires the same **typed YES** in the browser before any attack module runs
+  (the server rejects runs without `confirm: "YES"`, then sets `ASSUME_YES=1`
+  for that subprocess only);
+- whitelists module parameters and only serves files from the generated
+  artifact directories.
+
+It is still an attack launcher — do not tunnel it, port-forward it or expose it
+beyond your own machine.
+
 ## Lab isolation checklist
 
 - [ ] The target is a **host-only / internal** network, not bridged to a
